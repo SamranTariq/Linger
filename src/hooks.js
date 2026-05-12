@@ -2,65 +2,242 @@
 
 const fs = require("fs");
 const path = require("path");
-const { getHookPath } = require("./git");
+const { execGit } = require("./git");
 
 const MANAGED_MARKER = "LINGER MANAGED HOOK";
-const HOOKS = ["pre-commit", "pre-push"];
+const STATE_VERSION = 1;
+const LINGER_HOOKS = [
+  { hookName: "pre-commit", action: "commit" },
+  { hookName: "pre-push", action: "push" }
+];
+const LINGER_ACTION_BY_HOOK = new Map(
+  LINGER_HOOKS.map(({ hookName, action }) => [hookName, action])
+);
+const STANDARD_HOOKS = [
+  "applypatch-msg",
+  "pre-applypatch",
+  "post-applypatch",
+  "pre-commit",
+  "pre-merge-commit",
+  "prepare-commit-msg",
+  "commit-msg",
+  "post-commit",
+  "pre-rebase",
+  "post-checkout",
+  "post-merge",
+  "pre-push",
+  "pre-receive",
+  "update",
+  "post-receive",
+  "post-update",
+  "push-to-checkout",
+  "pre-auto-gc",
+  "post-rewrite",
+  "sendemail-validate",
+  "fsmonitor-watchman",
+  "p4-changelist",
+  "p4-prepare-changelist",
+  "p4-post-changelist",
+  "p4-pre-submit",
+  "post-index-change"
+];
 
-async function installHooks(repoContext) {
-  const results = [];
+async function installHooks(repoContext, blockActions = ["commit", "push"]) {
+  const desiredActions = new Set(normalizeBlockActions(blockActions));
 
-  for (const hookName of HOOKS) {
-    const hookPath = await getHookPath(repoContext, hookName);
-    await fs.promises.mkdir(path.dirname(hookPath), { recursive: true });
-    const result = await installHook(hookPath, hookName);
-    results.push(result);
+  if (desiredActions.size === 0) {
+    return uninstallHooks(repoContext);
   }
 
-  return results;
+  const state = await loadOrCreateHookState(repoContext);
+  const previousHooksDir = getPreviousHooksDir(repoContext, state);
+  const managedHookNames = await getManagedHookNames(previousHooksDir, desiredActions);
+  await cleanupLegacyManagedHooks(previousHooksDir);
+  await fs.promises.mkdir(repoContext.managedHooksDir, { recursive: true });
+  await removeStaleManagedHooks(repoContext, managedHookNames);
+
+  for (const hookName of managedHookNames) {
+    const action = LINGER_ACTION_BY_HOOK.get(hookName);
+    const shouldCheckLinger = action ? desiredActions.has(action) : false;
+    const hookPath = path.join(repoContext.managedHooksDir, hookName);
+    const userHookPath = previousHooksDir ? path.join(previousHooksDir, hookName) : null;
+    await writeManagedHook(hookPath, hookName, {
+      shouldCheckLinger,
+      userHookPath
+    });
+  }
+
+  await setManagedHooksPath(repoContext);
+
+  return LINGER_HOOKS.map(({ hookName, action }) => ({
+    hookName,
+    action,
+    installedManagedHook: desiredActions.has(action),
+    removedManagedHook: false,
+    restoredUserHook: false,
+    leftExistingHook: false,
+    hookPath: path.join(repoContext.managedHooksDir, hookName),
+    userHookPath: previousHooksDir ? path.join(previousHooksDir, hookName) : null
+  }));
 }
 
 async function uninstallHooks(repoContext) {
-  const results = [];
+  const state = await loadHookState(repoContext);
+  const removedHooks = await removeManagedHooks(repoContext);
+  const restoredHooksPath = await restorePreviousHooksPath(repoContext, state);
 
-  for (const hookName of HOOKS) {
-    const hookPath = await getHookPath(repoContext, hookName);
-    const result = await uninstallHook(hookPath, hookName);
-    results.push(result);
+  if (state) {
+    await fs.promises.rm(repoContext.hooksStatePath, { force: true });
   }
 
-  return results;
+  return LINGER_HOOKS.map(({ hookName, action }, index) => ({
+    hookName,
+    action,
+    installedManagedHook: false,
+    hookPath: path.join(repoContext.managedHooksDir, hookName),
+    removedManagedHook: removedHooks.has(hookName),
+    restoredUserHook: restoredHooksPath && index === 0,
+    leftExistingHook: false
+  }));
 }
 
-async function installHook(hookPath, hookName) {
-  const backupPath = `${hookPath}.linger-user`;
-  const hookBody = buildHook(hookName);
-  let existing = "";
+async function loadOrCreateHookState(repoContext) {
+  const existing = await loadHookState(repoContext);
+  if (existing) {
+    return existing;
+  }
 
+  const currentHooksPath = await getCurrentHooksPath(repoContext);
+  const previousHooksPath = isManagedHooksPath(repoContext, currentHooksPath)
+    ? null
+    : currentHooksPath;
+  const state = {
+    version: STATE_VERSION,
+    previousHooksPath,
+    createdAt: new Date().toISOString()
+  };
+
+  await fs.promises.mkdir(path.dirname(repoContext.hooksStatePath), { recursive: true });
+  await fs.promises.writeFile(repoContext.hooksStatePath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+  return state;
+}
+
+async function loadHookState(repoContext) {
   try {
-    existing = await fs.promises.readFile(hookPath, "utf8");
+    const state = JSON.parse(await fs.promises.readFile(repoContext.hooksStatePath, "utf8"));
+    if (state && state.version === STATE_VERSION) {
+      return {
+        version: state.version,
+        previousHooksPath: typeof state.previousHooksPath === "string" ? state.previousHooksPath : null,
+        createdAt: state.createdAt || null
+      };
+    }
   } catch (error) {
     if (error.code !== "ENOENT") {
       throw error;
     }
   }
 
-  if (existing && !existing.includes(MANAGED_MARKER)) {
-    await fs.promises.rm(backupPath, { force: true });
-    await fs.promises.rename(hookPath, backupPath);
-  }
-
-  await fs.promises.writeFile(hookPath, hookBody, { mode: 0o755 });
-  await fs.promises.chmod(hookPath, 0o755);
-
-  return {
-    hookName,
-    hookPath,
-    backupPath: existing && !existing.includes(MANAGED_MARKER) ? backupPath : null
-  };
+  return null;
 }
 
-async function uninstallHook(hookPath, hookName) {
+async function getCurrentHooksPath(repoContext) {
+  try {
+    const hooksPath = await execGit(["config", "--get", "core.hooksPath"], repoContext.root);
+    return hooksPath || null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+async function setManagedHooksPath(repoContext) {
+  await execGit(["config", "core.hooksPath", repoContext.managedHooksDir], repoContext.root);
+}
+
+async function restorePreviousHooksPath(repoContext, state) {
+  const currentHooksPath = await getCurrentHooksPath(repoContext);
+
+  if (!isManagedHooksPath(repoContext, currentHooksPath)) {
+    return false;
+  }
+
+  if (state && state.previousHooksPath) {
+    await execGit(["config", "core.hooksPath", state.previousHooksPath], repoContext.root);
+  } else {
+    try {
+      await execGit(["config", "--unset", "core.hooksPath"], repoContext.root);
+    } catch (_error) {
+      // Nothing to unset.
+    }
+  }
+
+  return true;
+}
+
+function getPreviousHooksDir(repoContext, state) {
+  if (state && state.previousHooksPath) {
+    return resolveHooksPath(repoContext, state.previousHooksPath);
+  }
+
+  return path.join(repoContext.gitDir, "hooks");
+}
+
+async function getManagedHookNames(previousHooksDir, desiredActions) {
+  const hookNames = new Set(
+    LINGER_HOOKS
+      .filter(({ action }) => desiredActions.has(action))
+      .map(({ hookName }) => hookName)
+  );
+
+  if (previousHooksDir) {
+    for (const hookName of STANDARD_HOOKS) {
+      if (await fileExists(path.join(previousHooksDir, hookName))) {
+        hookNames.add(hookName);
+      }
+    }
+  }
+
+  return Array.from(hookNames);
+}
+
+function resolveHooksPath(repoContext, hooksPath) {
+  if (path.isAbsolute(hooksPath)) {
+    return path.normalize(hooksPath);
+  }
+
+  return path.resolve(repoContext.root, hooksPath);
+}
+
+function isManagedHooksPath(repoContext, hooksPath) {
+  if (!hooksPath) {
+    return false;
+  }
+
+  return pathsEqual(resolveHooksPath(repoContext, hooksPath), repoContext.managedHooksDir);
+}
+
+function pathsEqual(left, right) {
+  const normalizedLeft = path.resolve(left);
+  const normalizedRight = path.resolve(right);
+
+  if (process.platform === "win32") {
+    return normalizedLeft.toLowerCase() === normalizedRight.toLowerCase();
+  }
+
+  return normalizedLeft === normalizedRight;
+}
+
+async function cleanupLegacyManagedHooks(hooksDir) {
+  if (!hooksDir) {
+    return;
+  }
+
+  for (const { hookName } of LINGER_HOOKS) {
+    await restoreOrRemoveLegacyHook(path.join(hooksDir, hookName));
+  }
+}
+
+async function restoreOrRemoveLegacyHook(hookPath) {
   const backupPath = `${hookPath}.linger-user`;
   let existing = "";
   let hasHook = true;
@@ -74,43 +251,97 @@ async function uninstallHook(hookPath, hookName) {
     hasHook = false;
   }
 
-  const result = {
-    hookName,
-    hookPath,
-    removedManagedHook: false,
-    restoredUserHook: false,
-    leftExistingHook: false
-  };
-
   if (hasHook && !existing.includes(MANAGED_MARKER)) {
-    result.leftExistingHook = true;
-    return result;
+    return;
   }
 
   if (hasHook) {
     await fs.promises.rm(hookPath, { force: true });
-    result.removedManagedHook = true;
   }
 
   if (await fileExists(backupPath)) {
+    await fs.promises.mkdir(path.dirname(hookPath), { recursive: true });
     await fs.promises.rename(backupPath, hookPath);
     await fs.promises.chmod(hookPath, 0o755);
-    result.restoredUserHook = true;
   }
-
-  return result;
 }
 
-function buildHook(hookName) {
-  const action = hookName === "pre-push" ? "push" : "commit";
+async function removeStaleManagedHooks(repoContext, managedHookNames) {
+  const keep = new Set(managedHookNames);
+
+  for (const hookName of STANDARD_HOOKS) {
+    if (keep.has(hookName)) {
+      continue;
+    }
+
+    await fs.promises.rm(path.join(repoContext.managedHooksDir, hookName), { force: true });
+  }
+}
+
+async function removeManagedHooks(repoContext) {
+  const removedHooks = new Set();
+
+  for (const hookName of STANDARD_HOOKS) {
+    const hookPath = path.join(repoContext.managedHooksDir, hookName);
+    if (await fileExists(hookPath)) {
+      await fs.promises.rm(hookPath, { force: true });
+      removedHooks.add(hookName);
+    }
+  }
+
+  try {
+    await fs.promises.rmdir(repoContext.managedHooksDir);
+  } catch (error) {
+    if (error.code !== "ENOENT" && error.code !== "ENOTEMPTY") {
+      throw error;
+    }
+  }
+
+  return removedHooks;
+}
+
+async function writeManagedHook(hookPath, hookName, options) {
+  await fs.promises.mkdir(path.dirname(hookPath), { recursive: true });
+  await fs.promises.writeFile(hookPath, buildHook(hookName, options), { mode: 0o755 });
+  await fs.promises.chmod(hookPath, 0o755);
+}
+
+function buildHook(hookName, options) {
+  const action = getHookAction(hookName);
+  const shouldCheckLinger = options.shouldCheckLinger === true;
+  const userHookPath = options.userHookPath || "";
+  const userHookLiteral = shellQuote(userHookPath);
+  const lingerCheck = shouldCheckLinger ? buildLingerCheck(action) : "";
 
   return `#!/bin/sh
 # ${MANAGED_MARKER}
-# Auto-generated by the Linger Cursor extension. Existing user hooks are run from "$0.linger-user".
+# Auto-generated by the Linger Cursor extension.
+# Managed hooks live under .git/linger/hooks so they never appear as repository changes.
 
 set -u
 
-LINGER_ACTION="${action}"
+LINGER_USER_HOOK=${userHookLiteral}
+
+run_linger_user_hook() {
+  if [ -n "$LINGER_USER_HOOK" ] && [ -f "$LINGER_USER_HOOK" ]; then
+    if [ -x "$LINGER_USER_HOOK" ]; then
+      "$LINGER_USER_HOOK" "$@"
+    else
+      /bin/sh "$LINGER_USER_HOOK" "$@"
+    fi
+    return $?
+  fi
+
+  return 0
+}
+
+${lingerCheck}run_linger_user_hook "$@"
+exit $?
+`;
+}
+
+function buildLingerCheck(action) {
+  return `LINGER_ACTION="${action}"
 LINGER_GIT_DIR="$(git rev-parse --absolute-git-dir 2>/dev/null || git rev-parse --git-dir 2>/dev/null || true)"
 
 if [ -n "$LINGER_GIT_DIR" ]; then
@@ -184,17 +415,28 @@ LINGER_NODE
   fi
 fi
 
-if [ -f "$0.linger-user" ]; then
-  if [ -x "$0.linger-user" ]; then
-    "$0.linger-user" "$@"
-  else
-    /bin/sh "$0.linger-user" "$@"
-  fi
-  exit $?
-fi
-
-exit 0
 `;
+}
+
+function normalizeBlockActions(blockActions) {
+  const actions = Array.isArray(blockActions) ? blockActions : ["commit", "push"];
+  const normalized = [];
+
+  for (const action of actions) {
+    if ((action === "commit" || action === "push") && !normalized.includes(action)) {
+      normalized.push(action);
+    }
+  }
+
+  return normalized;
+}
+
+function getHookAction(hookName) {
+  return hookName === "pre-push" ? "push" : "commit";
+}
+
+function shellQuote(value) {
+  return `'${String(value).replace(/'/g, "'\\''")}'`;
 }
 
 async function fileExists(filePath) {
@@ -208,5 +450,6 @@ async function fileExists(filePath) {
 
 module.exports = {
   installHooks,
-  uninstallHooks
+  uninstallHooks,
+  normalizeBlockActions
 };

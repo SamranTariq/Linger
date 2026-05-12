@@ -14,6 +14,12 @@ This installs `@vscode/vsce` and `ovsx` from `devDependencies`.
 npm run check
 ```
 
+Confirm package metadata points to the public source repo:
+
+```text
+https://github.com/SamranTariq/Linger
+```
+
 ## 3. Package VSIX
 
 ```bash
@@ -23,21 +29,22 @@ npm run package
 Expected output:
 
 ```text
-linger-0.1.0.vsix
+linger-0.1.1.vsix
 ```
 
 ## 4. Smoke Test in Cursor
 
 1. Open Cursor.
 2. Run **Extensions: Install from VSIX...**.
-3. Select `linger-0.1.0.vsix`.
+3. Select the generated VSIX, for example `linger-0.1.1.vsix`.
 4. Open a git repository.
 5. Test:
    - add line note
    - add file note
    - mark note Required
-   - verify `git commit` is blocked
-   - verify `git push` is blocked
+   - verify `git commit` is blocked when `linger.blockActions` includes `commit`
+   - verify `git push` is blocked when `linger.blockActions` includes `push`
+   - run **Linger: Choose Blocked Git Actions**, choose **Block Push Only**, and verify commit blocking is removed while push blocking remains
    - mark note Done
    - verify git operations are unblocked
    - run **Linger: Remove Git Hooks** and verify preserved user hooks are restored

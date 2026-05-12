@@ -1,3 +1,29 @@
 node_modules/
 .vscode-test/
 *.vsix
+
+# OS and editor noise
+.DS_Store
+**/.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+Untitled
+
+# Logs and local diagnostics
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# Local environment files
+.env
+.env.*
+
+# Extension test/build output
+out/
+dist/
+coverage/
+.nyc_output/

@@ -1,11 +1,19 @@
 {
   "name": "linger",
   "displayName": "Linger",
-  "description": "Private repo and branch scoped sticky notes for Cursor, with Required note commit/push blocking.",
-  "version": "0.1.0",
+  "description": "Repo and branch scoped sticky notes for Cursor, with optional Required note commit/push blocking.",
+  "version": "0.1.1",
   "publisher": "lingerdev",
   "license": "MIT",
   "author": "Linger Dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SamranTariq/Linger.git"
+  },
+  "homepage": "https://github.com/SamranTariq/Linger#readme",
+  "bugs": {
+    "url": "https://github.com/SamranTariq/Linger/issues"
+  },
   "extensionKind": ["workspace"],
   "icon": "resources/linger-brand.png",
   "engines": {
@@ -29,7 +37,7 @@
   "scripts": {
     "check": "for f in src/*.js; do node --check \"$f\" || exit 1; done",
     "package": "vsce package --allow-missing-repository",
-    "publish:openvsx": "ovsx publish *.vsix -p $OVSX_PAT"
+    "publish:openvsx": "ovsx publish linger-${npm_package_version}.vsix -p $OVSX_PAT"
   },
   "devDependencies": {
     "@vscode/vsce": "^3.0.0",
@@ -49,6 +57,7 @@
     "onCommand:linger.refresh",
     "onCommand:linger.repairHooks",
     "onCommand:linger.removeHooks",
+    "onCommand:linger.chooseBlockActions",
     "onView:linger.notes",
     "onView:linger.explorerNotes"
   ],
@@ -125,6 +134,12 @@
         "title": "Linger: Remove Git Hooks",
         "category": "Linger",
         "icon": "$(trash)"
+      },
+      {
+        "command": "linger.chooseBlockActions",
+        "title": "Linger: Choose Blocked Git Actions",
+        "category": "Linger",
+        "icon": "$(settings-gear)"
       }
     ],
     "viewsContainers": {
@@ -132,7 +147,7 @@
         {
           "id": "linger",
           "title": "Linger",
-          "icon": "resources/linger.svg"
+          "icon": "resources/linger-activity.svg"
         }
       ]
     },
@@ -147,7 +162,7 @@
         {
           "id": "linger.explorerNotes",
           "name": "Linger Notes",
-          "icon": "resources/linger.svg",
+          "icon": "resources/linger-activity.svg",
           "when": "workspaceFolderCount > 0"
         }
       ]
@@ -194,29 +209,39 @@
           "group": "navigation@3"
         },
         {
+          "command": "linger.chooseBlockActions",
+          "when": "view == linger.notes",
+          "group": "navigation@4"
+        },
+        {
+          "command": "linger.repairHooks",
+          "when": "view == linger.notes",
+          "group": "navigation@5"
+        },
+        {
+          "command": "linger.removeHooks",
+          "when": "view == linger.notes",
+          "group": "navigation@6"
+        },
+        {
           "command": "linger.refresh",
           "when": "view == linger.explorerNotes",
           "group": "navigation@3"
         },
         {
-          "command": "linger.repairHooks",
-          "when": "view == linger.notes",
-          "group": "navigation@4"
-        },
-        {
-          "command": "linger.removeHooks",
-          "when": "view == linger.notes",
-          "group": "navigation@5"
-        },
-        {
-          "command": "linger.repairHooks",
+          "command": "linger.chooseBlockActions",
           "when": "view == linger.explorerNotes",
           "group": "navigation@4"
         },
         {
-          "command": "linger.removeHooks",
+          "command": "linger.repairHooks",
           "when": "view == linger.explorerNotes",
           "group": "navigation@5"
+        },
+        {
+          "command": "linger.removeHooks",
+          "when": "view == linger.explorerNotes",
+          "group": "navigation@6"
         }
       ],
       "view/item/context": [
@@ -311,7 +336,17 @@
         "linger.autoInstallHooks": {
           "type": "boolean",
           "default": true,
-          "description": "Automatically install or repair Linger pre-commit and pre-push hooks for the active repository."
+          "description": "Automatically install or repair Linger git hooks for the active repository."
+        },
+        "linger.blockActions": {
+          "type": "array",
+          "default": ["commit", "push"],
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["commit", "push"]
+          },
+          "markdownDescription": "Git actions blocked by active Required notes. Use `[\"commit\", \"push\"]` to block both, `[\"commit\"]` to block commits only, `[\"push\"]` to block pushes only, or `[]` to keep Required notes visible without blocking git actions."
         }
       }
     }
