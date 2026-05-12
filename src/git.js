@@ -45,6 +45,7 @@ async function getRepositoryContext(resourceUri) {
   const gitDir = await getAbsoluteGitDir(root);
   const branch = await getBranchKey(root);
   const hooksPath = await getHooksPath(root);
+  const managedHooksDir = path.join(gitDir, "linger", "hooks");
 
   return {
     root,
@@ -52,7 +53,10 @@ async function getRepositoryContext(resourceUri) {
     branch,
     storagePath: path.join(gitDir, "linger", "notes.json"),
     storageDir: path.join(gitDir, "linger"),
-    hooksDir: hooksPath ? path.resolve(root, hooksPath) : null
+    hooksDir: hooksPath ? path.resolve(root, hooksPath) : null,
+    configuredHooksPath: hooksPath,
+    managedHooksDir,
+    hooksStatePath: path.join(gitDir, "linger", "hooks-state.json")
   };
 }
 

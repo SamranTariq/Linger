@@ -1,95 +1,129 @@
 # Linger
 
-Private sticky notes for Cursor and VS Code that live with your repo and stop important follow-ups from being forgotten.
+Repo and branch scoped sticky notes for Cursor and VS Code.
 
-Linger is for the small but expensive things that disappear between coding sessions: "fix this before committing", "check this edge case", "refactor this later", "do not push until this is resolved". Add a note on a line or a whole file, mark it Required when it matters, and Linger keeps it visible until you handle it.
+Linger keeps short-lived development reminders where they belong: inside the repo you are working on, on the branch where they matter, without committing TODO comments or losing context in chat. Mark a note **Required** when it must be handled before `git commit`, `git push`, or both.
 
-## Why Linger Exists
+## The Problem
 
-Most TODOs either get committed by accident, buried in comments, lost in chat, or scattered across a personal notes app that has no idea what branch you are on.
+You notice something while coding:
 
-Linger keeps those reminders where they matter:
+- fix this before committing
+- do not push until this edge case is checked
+- revisit this file after the refactor
+- this line is suspicious, but not part of the current task
 
-- in the editor
-- in the file explorer
-- in a dedicated Linger notes view
-- scoped to the active git repository and branch
-- private to your machine
+Normal options are awkward. Code comments get committed. TODOs become permanent. Chat context disappears. External notes do not know which repo, branch, file, or line you meant.
 
-When a note is marked **Required**, Linger can block `git commit` and `git push` until the note is resolved, marked done, unmarked Required, or deleted.
+Linger gives those reminders a temporary home inside your local git metadata.
 
-## What You Can Do
+## What Linger Gives You
 
-- Add notes to the current line or the whole file.
-- Mark notes as **Required** when they must block commit/push.
-- See line notes directly in the editor.
-- See file notes as Explorer badges.
-- Use blue `LN` badges for normal file notes and red `R!` badges for Required file notes.
-- Review all notes from the Linger activity bar view.
-- See notes grouped into **In Progress** and **Done**.
-- Mark notes done, reopen them, edit them, delete them, or jump to their location.
-- Keep notes private under `.git/linger/notes.json`.
-- Install or remove Linger-managed git hooks from the command palette.
+- Line notes for exact code locations.
+- File notes for whole-file reminders.
+- **Required** notes that can block commit, push, or both.
+- Branch scoped notes, so reminders from one branch do not leak into another.
+- Explorer badges for files with active notes.
+- A Linger activity-bar view for everything still in progress.
+- Done notes for history without cluttering the active list.
+- Local-only storage under `.git/linger`.
 
-## Quick Start
+## 60-Second Workflow
 
 1. Open a git repository in Cursor or VS Code.
-2. Put your cursor on the line you want to remember.
+2. Put the cursor on a line you want to remember.
 3. Run **Linger: Add Note at Cursor**.
 4. Choose **Current Line** or **Whole File**.
-5. Use **Linger: Add Required Note at Cursor** for blockers that must stop commit/push.
+5. Use **Linger: Add Required Note at Cursor** for anything that must block a git action.
 
-Open the Linger activity bar view to review everything that is still in progress.
+Open the Linger activity-bar view to review active notes, mark them done, edit them, delete them, or jump back to their location.
 
 ## Required Notes
 
-Required notes are the Gatekeeper feature.
+Required notes are for reminders that should stop you from shipping unfinished work.
 
-If an active Required note exists on the current branch, Linger blocks:
+By default, an active Required note on the current branch blocks:
 
 ```bash
 git commit
 git push
 ```
 
-The hook output lists the first few blocking notes so you can jump back into Cursor and resolve them.
+When Git is blocked, Linger prints the first few active Required notes in the terminal output so you know what to resolve.
 
-Done notes do not block git operations.
+You can choose exactly what Required notes block:
+
+- `Block: C+P` blocks commit and push.
+- `Block: C` blocks commit only.
+- `Block: P` blocks push only.
+- `Block: Off` keeps Required notes visible without blocking Git.
+
+Run:
+
+```text
+Linger: Choose Blocked Git Actions
+```
+
+The same action is available from the Linger view header and the clickable status bar item.
+
+## Where Notes Show Up
+
+- Editor decorations for line notes.
+- CodeLens for file-level notes.
+- Explorer badges:
+  - `LN` for normal file notes.
+  - `R!` for Required file notes.
+- Linger sidebar:
+  - In Progress
+  - Done
+- Status bar:
+  - active note count
+  - active Required-note blocking mode
 
 ## Local-First Privacy
 
-Linger is intentionally local and private.
+Linger is intentionally local.
 
+- No account.
 - No telemetry.
 - No cloud sync.
-- No account.
 - No external service.
-- Notes are stored in `.git/linger/notes.json`.
+- Notes are stored under `.git/linger/notes.json`.
 - Notes are not committed to your repository.
 - Notes are scoped to the active git branch.
 
-Because notes live inside `.git`, they stay on your machine and do not show up in normal source control changes.
+Because notes live inside `.git`, they stay on your machine and do not appear in normal source control changes.
 
 ## Git Hook Safety
 
-Linger installs managed `pre-commit` and `pre-push` hooks when hook installation is enabled.
+Linger uses git hooks only for Required-note blocking.
 
-If your repository already has a hook, Linger preserves it as:
+Managed hook files live under:
 
 ```text
-<hook>.linger-user
+.git/linger/hooks
 ```
 
-After Linger checks pass, the preserved hook is still called.
+That keeps generated hook files out of the working tree, including repositories that use `.githooks` or another custom hook path.
 
-Use **Linger: Remove Git Hooks** to remove Linger-managed hooks for the active repository. If Linger preserved a user hook, the command restores it.
+If your repository already has hooks, Linger records the previous `core.hooksPath`, runs Linger checks first, and then calls the existing hook. Use **Linger: Remove Git Hooks** to remove Linger-managed hooks and restore the previous hook path.
 
-You can disable automatic hook installation with:
+You can disable automatic hook installation:
 
 ```json
 {
-  "linger.autoInstallHooks": false
+  "linger.autoInstallHooks": false,
+  "linger.blockActions": ["commit", "push"]
 }
+```
+
+Supported `linger.blockActions` values:
+
+```json
+["commit", "push"]
+["commit"]
+["push"]
+[]
 ```
 
 ## Commands
@@ -106,6 +140,7 @@ You can disable automatic hook installation with:
 - **Linger: Refresh**
 - **Linger: Install or Repair Git Hooks**
 - **Linger: Remove Git Hooks**
+- **Linger: Choose Blocked Git Actions**
 
 ## Install from VSIX
 
@@ -123,7 +158,7 @@ npm run check
 npm run package
 ```
 
-`npm run package` creates a `linger-0.1.0.vsix` package.
+`npm run package` creates a versioned VSIX package such as `linger-0.1.1.vsix`.
 
 ## Publish to Open VSX
 
@@ -139,3 +174,7 @@ Create the Open VSX token from your open-vsx.org account settings after signing 
 ## License
 
 MIT
+
+## Source
+
+https://github.com/SamranTariq/Linger
