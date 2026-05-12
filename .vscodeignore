@@ -1,0 +1,11 @@
+.git/**
+.vscode/**
+.vscode-test/**
+node_modules/**
+*.vsix
+.gitignore
+.vscodeignore
+package-lock.json
+npm-debug.log*
+yarn.lock
+pnpm-lock.yaml

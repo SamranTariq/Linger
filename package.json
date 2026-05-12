@@ -1,0 +1,319 @@
+{
+  "name": "linger",
+  "displayName": "Linger",
+  "description": "Private repo and branch scoped sticky notes for Cursor, with Required note commit/push blocking.",
+  "version": "0.1.0",
+  "publisher": "lingerdev",
+  "license": "MIT",
+  "author": "Linger Dev",
+  "extensionKind": ["workspace"],
+  "icon": "resources/linger-brand.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "keywords": [
+    "cursor",
+    "notes",
+    "git",
+    "sticky notes",
+    "commit",
+    "pre-commit",
+    "productivity"
+  ],
+  "galleryBanner": {
+    "color": "#111827",
+    "theme": "dark"
+  },
+  "main": "./src/extension.js",
+  "scripts": {
+    "check": "for f in src/*.js; do node --check \"$f\" || exit 1; done",
+    "package": "vsce package --allow-missing-repository",
+    "publish:openvsx": "ovsx publish *.vsix -p $OVSX_PAT"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.0.0",
+    "ovsx": "^0.10.0"
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:linger.addNote",
+    "onCommand:linger.addRequiredNote",
+    "onCommand:linger.markDone",
+    "onCommand:linger.reopenNote",
+    "onCommand:linger.toggleRequired",
+    "onCommand:linger.editNote",
+    "onCommand:linger.deleteNote",
+    "onCommand:linger.openNote",
+    "onCommand:linger.showActiveFileNotes",
+    "onCommand:linger.refresh",
+    "onCommand:linger.repairHooks",
+    "onCommand:linger.removeHooks",
+    "onView:linger.notes",
+    "onView:linger.explorerNotes"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "linger.addNote",
+        "title": "Linger: Add Note at Cursor",
+        "category": "Linger",
+        "icon": "$(add)"
+      },
+      {
+        "command": "linger.addRequiredNote",
+        "title": "Linger: Add Required Note at Cursor",
+        "category": "Linger",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "linger.markDone",
+        "title": "Linger: Mark Done",
+        "category": "Linger",
+        "icon": "$(check)"
+      },
+      {
+        "command": "linger.reopenNote",
+        "title": "Linger: Move to In Progress",
+        "category": "Linger",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "linger.toggleRequired",
+        "title": "Linger: Toggle Required",
+        "category": "Linger",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "linger.editNote",
+        "title": "Linger: Edit Note",
+        "category": "Linger",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "linger.deleteNote",
+        "title": "Linger: Delete Note",
+        "category": "Linger",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "linger.openNote",
+        "title": "Linger: Open Note Location",
+        "category": "Linger",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "linger.showActiveFileNotes",
+        "title": "Linger: Show File Notes",
+        "category": "Linger",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "linger.refresh",
+        "title": "Linger: Refresh",
+        "category": "Linger",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "linger.repairHooks",
+        "title": "Linger: Install or Repair Git Hooks",
+        "category": "Linger",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "linger.removeHooks",
+        "title": "Linger: Remove Git Hooks",
+        "category": "Linger",
+        "icon": "$(trash)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "linger",
+          "title": "Linger",
+          "icon": "resources/linger.svg"
+        }
+      ]
+    },
+    "views": {
+      "linger": [
+        {
+          "id": "linger.notes",
+          "name": "Notes"
+        }
+      ],
+      "explorer": [
+        {
+          "id": "linger.explorerNotes",
+          "name": "Linger Notes",
+          "icon": "resources/linger.svg",
+          "when": "workspaceFolderCount > 0"
+        }
+      ]
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "command": "linger.addNote",
+          "group": "navigation@80"
+        },
+        {
+          "command": "linger.addRequiredNote",
+          "group": "navigation@81"
+        },
+        {
+          "command": "linger.toggleRequired",
+          "group": "navigation@82"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "linger.addNote",
+          "when": "view == linger.notes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "linger.addRequiredNote",
+          "when": "view == linger.notes",
+          "group": "navigation@2"
+        },
+        {
+          "command": "linger.addNote",
+          "when": "view == linger.explorerNotes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "linger.addRequiredNote",
+          "when": "view == linger.explorerNotes",
+          "group": "navigation@2"
+        },
+        {
+          "command": "linger.refresh",
+          "when": "view == linger.notes",
+          "group": "navigation@3"
+        },
+        {
+          "command": "linger.refresh",
+          "when": "view == linger.explorerNotes",
+          "group": "navigation@3"
+        },
+        {
+          "command": "linger.repairHooks",
+          "when": "view == linger.notes",
+          "group": "navigation@4"
+        },
+        {
+          "command": "linger.removeHooks",
+          "when": "view == linger.notes",
+          "group": "navigation@5"
+        },
+        {
+          "command": "linger.repairHooks",
+          "when": "view == linger.explorerNotes",
+          "group": "navigation@4"
+        },
+        {
+          "command": "linger.removeHooks",
+          "when": "view == linger.explorerNotes",
+          "group": "navigation@5"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "linger.markDone",
+          "when": "view == linger.notes && viewItem =~ /lingerNote/ && viewItem =~ /inProgress/",
+          "group": "inline@1"
+        },
+        {
+          "command": "linger.markDone",
+          "when": "view == linger.explorerNotes && viewItem =~ /lingerNote/ && viewItem =~ /inProgress/",
+          "group": "inline@1"
+        },
+        {
+          "command": "linger.reopenNote",
+          "when": "view == linger.notes && viewItem =~ /lingerNote/ && viewItem =~ /done/",
+          "group": "inline@1"
+        },
+        {
+          "command": "linger.reopenNote",
+          "when": "view == linger.explorerNotes && viewItem =~ /lingerNote/ && viewItem =~ /done/",
+          "group": "inline@1"
+        },
+        {
+          "command": "linger.deleteNote",
+          "when": "view == linger.notes && viewItem =~ /lingerNote/",
+          "group": "inline@3"
+        },
+        {
+          "command": "linger.deleteNote",
+          "when": "view == linger.explorerNotes && viewItem =~ /lingerNote/",
+          "group": "inline@3"
+        },
+        {
+          "command": "linger.editNote",
+          "when": "view == linger.notes && viewItem =~ /lingerNote/",
+          "group": "inline@2"
+        },
+        {
+          "command": "linger.editNote",
+          "when": "view == linger.explorerNotes && viewItem =~ /lingerNote/",
+          "group": "inline@2"
+        },
+        {
+          "command": "linger.openNote",
+          "when": "view == linger.notes && viewItem =~ /lingerNote/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "linger.openNote",
+          "when": "view == linger.explorerNotes && viewItem =~ /lingerNote/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "linger.toggleRequired",
+          "when": "view == linger.notes && viewItem =~ /lingerNote/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "linger.toggleRequired",
+          "when": "view == linger.explorerNotes && viewItem =~ /lingerNote/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "linger.editNote",
+          "when": "view == linger.notes && viewItem =~ /lingerNote/",
+          "group": "navigation@3"
+        },
+        {
+          "command": "linger.editNote",
+          "when": "view == linger.explorerNotes && viewItem =~ /lingerNote/",
+          "group": "navigation@3"
+        },
+        {
+          "command": "linger.deleteNote",
+          "when": "view == linger.notes && viewItem =~ /lingerNote/",
+          "group": "navigation@4"
+        },
+        {
+          "command": "linger.deleteNote",
+          "when": "view == linger.explorerNotes && viewItem =~ /lingerNote/",
+          "group": "navigation@4"
+        }
+      ]
+    },
+    "configurationDefaults": {
+      "workbench.view.alwaysShowHeaderActions": true
+    },
+    "configuration": {
+      "title": "Linger",
+      "properties": {
+        "linger.autoInstallHooks": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically install or repair Linger pre-commit and pre-push hooks for the active repository."
+        }
+      }
+    }
+  }
+}
