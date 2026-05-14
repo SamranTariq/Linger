@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Add first-run onboarding with a reusable **Linger: Show Quick Start** command.
+- Add **Linger: Show Hook Status** to explain active repo, branch, blocking mode, hook paths, managed hook files, wrappers, and diagnostics.
+- Add hook status actions for repairing hooks, choosing blocked git actions, removing hooks, refreshing, and opening settings.
+
 ## 0.1.1
 
 - Store Linger-managed git hooks under `.git/linger/hooks` so generated hooks never appear as repository changes.

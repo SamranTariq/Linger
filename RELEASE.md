@@ -29,14 +29,14 @@ npm run package
 Expected output:
 
 ```text
-linger-0.1.1.vsix
+linger-0.2.0.vsix
 ```
 
 ## 4. Smoke Test in Cursor
 
 1. Open Cursor.
 2. Run **Extensions: Install from VSIX...**.
-3. Select the generated VSIX, for example `linger-0.1.1.vsix`.
+3. Select the generated VSIX, for example `linger-0.2.0.vsix`.
 4. Open a git repository.
 5. Test:
    - add line note
