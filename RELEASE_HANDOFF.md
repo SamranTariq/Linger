@@ -10,7 +10,7 @@ This file captures the public release context so a fresh agent/chat can resume w
 - Extension ID: `lingerdev.linger`
 - Package name: `linger`
 - Publisher / namespace: `lingerdev`
-- Version: `0.1.1`
+- Version: `0.2.0`
 - Description: `Repo and branch scoped sticky notes for Cursor, with optional Required note commit/push blocking.`
 - Source repository: https://github.com/SamranTariq/Linger
 - Marketplace icon: `resources/linger-brand.png`
@@ -66,6 +66,7 @@ Status bar badges show the active mode:
 - Tuned the activity bar icon to a thin `currentColor` SVG so Cursor can theme it.
 - Packaged VSIX successfully as `linger-0.1.0.vsix`.
 - Prepared patch version `0.1.1` to move managed hooks out of worktree hook folders such as `.githooks`.
+- Started v0.2.0 with first-run onboarding and **Linger: Show Hook Status**.
 - User tested the extension locally and reported it is working.
 - User reported the extension is published and available on the VS Code Marketplace.
 - User reported the extension is now also published on Open VSX.
@@ -79,7 +80,7 @@ Expected `package.json` identity:
   "name": "linger",
   "displayName": "Linger",
   "publisher": "lingerdev",
-  "version": "0.1.1"
+  "version": "0.2.0"
 }
 ```
 
@@ -182,7 +183,7 @@ Issue: published on Open VSX but not searchable in Cursor
 Temporary install path for Cursor users:
 
 ```text
-Cmd+Shift+P -> Extensions: Install from VSIX... -> select the generated VSIX, for example linger-0.1.1.vsix
+Cmd+Shift+P -> Extensions: Install from VSIX... -> select the generated VSIX, for example linger-0.2.0.vsix
 ```
 
 ## Verification Commands
@@ -215,15 +216,16 @@ Do not paste the Open VSX token into issues, docs, or chat.
 3. Confirm the Open VSX extension page shows verified state for `lingerdev`.
 4. Confirm Cursor search finds `lingerdev.linger`.
 5. If Cursor still does not show it after a couple days, open a Cursor forum/support issue.
-6. Publish version `0.1.1` to VS Code Marketplace and Open VSX so users do not see Linger-generated `.githooks` files in source control.
-7. Clean up repo before final commit/release:
+6. Smoke test version `0.2.0` onboarding and hook status in Cursor.
+7. Publish version `0.2.0` to VS Code Marketplace and Open VSX.
+8. Clean up repo before final commit/release:
    - remove accidental `.DS_Store` files if present
    - remove accidental `Untitled` file if it is not intentional
    - review `git status --short`
-8. Commit release changes with a focused message.
+9. Commit release changes with a focused message.
 
 Suggested commit message:
 
 ```text
-Prepare Linger public release
+Add onboarding and hook health UI
 ```

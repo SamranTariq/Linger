@@ -25,6 +25,8 @@ Linger gives those reminders a temporary home inside your local git metadata.
 - Branch scoped notes, so reminders from one branch do not leak into another.
 - Explorer badges for files with active notes.
 - A Linger activity-bar view for everything still in progress.
+- A first-run quick start for new users.
+- A hook status screen that explains exactly how Linger is connected to Git.
 - Done notes for history without cluttering the active list.
 - Local-only storage under `.git/linger`.
 
@@ -37,6 +39,8 @@ Linger gives those reminders a temporary home inside your local git metadata.
 5. Use **Linger: Add Required Note at Cursor** for anything that must block a git action.
 
 Open the Linger activity-bar view to review active notes, mark them done, edit them, delete them, or jump back to their location.
+
+Run **Linger: Show Quick Start** any time to reopen the onboarding guide.
 
 ## Required Notes
 
@@ -108,6 +112,15 @@ That keeps generated hook files out of the working tree, including repositories 
 
 If your repository already has hooks, Linger records the previous `core.hooksPath`, runs Linger checks first, and then calls the existing hook. Use **Linger: Remove Git Hooks** to remove Linger-managed hooks and restore the previous hook path.
 
+Run **Linger: Show Hook Status** to inspect:
+
+- the active repository and branch
+- current Required-note blocking mode
+- current and previous `core.hooksPath`
+- Linger-managed hook files
+- existing hook wrappers
+- diagnostics and repair actions
+
 You can disable automatic hook installation:
 
 ```json
@@ -141,6 +154,8 @@ Supported `linger.blockActions` values:
 - **Linger: Install or Repair Git Hooks**
 - **Linger: Remove Git Hooks**
 - **Linger: Choose Blocked Git Actions**
+- **Linger: Show Hook Status**
+- **Linger: Show Quick Start**
 
 ## Install from VSIX
 
@@ -158,7 +173,7 @@ npm run check
 npm run package
 ```
 
-`npm run package` creates a versioned VSIX package such as `linger-0.1.1.vsix`.
+`npm run package` creates a versioned VSIX package such as `linger-0.2.0.vsix`.
 
 ## Publish to Open VSX
 

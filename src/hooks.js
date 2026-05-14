@@ -101,6 +101,89 @@ async function uninstallHooks(repoContext) {
   }));
 }
 
+async function inspectHookStatus(repoContext, blockActions = ["commit", "push"]) {
+  const desiredActions = new Set(normalizeBlockActions(blockActions));
+  const currentHooksPath = await getCurrentHooksPath(repoContext);
+  const currentHooksPathResolved = currentHooksPath
+    ? resolveHooksPath(repoContext, currentHooksPath)
+    : path.join(repoContext.gitDir, "hooks");
+  const state = await loadHookState(repoContext);
+  const managedHookNames = await readHookNames(repoContext.managedHooksDir);
+  const lingerHooks = await Promise.all(
+    LINGER_HOOKS.map(async ({ hookName, action }) => {
+      const hookPath = path.join(repoContext.managedHooksDir, hookName);
+      const content = await readFileIfExists(hookPath);
+      return {
+        hookName,
+        action,
+        desired: desiredActions.has(action),
+        path: hookPath,
+        exists: content !== null,
+        managed: content ? content.includes(MANAGED_MARKER) : false,
+        checksLinger: content ? content.includes(`LINGER_ACTION="${action}"`) : false
+      };
+    })
+  );
+  const wrapperHooks = [];
+
+  for (const hookName of managedHookNames) {
+    if (LINGER_ACTION_BY_HOOK.has(hookName)) {
+      continue;
+    }
+
+    const hookPath = path.join(repoContext.managedHooksDir, hookName);
+    const content = await readFileIfExists(hookPath);
+    wrapperHooks.push({
+      hookName,
+      path: hookPath,
+      managed: content ? content.includes(MANAGED_MARKER) : false
+    });
+  }
+
+  const isUsingManagedHooks = currentHooksPath
+    ? isManagedHooksPath(repoContext, currentHooksPath)
+    : false;
+  const missingDesiredHooks = lingerHooks.filter((hook) => {
+    return hook.desired && (!hook.exists || !hook.managed || !hook.checksLinger);
+  });
+  const staleBlockingHooks = lingerHooks.filter((hook) => {
+    return !hook.desired && hook.exists && hook.managed && hook.checksLinger;
+  });
+  let health = "healthy";
+  let summary = "Linger hooks are installed and aligned with the current blocking mode.";
+
+  if (desiredActions.size === 0) {
+    health = "disabled";
+    summary = "Required notes are visible, but git blocking is turned off.";
+  } else if (!isUsingManagedHooks) {
+    health = "not-installed";
+    summary = "Git is not currently using Linger's managed hook path.";
+  } else if (missingDesiredHooks.length > 0 || staleBlockingHooks.length > 0) {
+    health = "needs-repair";
+    summary = "Linger hook files do not match the current blocking mode.";
+  }
+
+  return {
+    health,
+    summary,
+    currentHooksPath,
+    currentHooksPathResolved,
+    isUsingManagedHooks,
+    managedHooksDir: repoContext.managedHooksDir,
+    hooksStatePath: repoContext.hooksStatePath,
+    previousHooksPath: state ? state.previousHooksPath : null,
+    previousHooksPathResolved: state && state.previousHooksPath
+      ? resolveHooksPath(repoContext, state.previousHooksPath)
+      : path.join(repoContext.gitDir, "hooks"),
+    stateExists: Boolean(state),
+    managedHookNames,
+    lingerHooks,
+    wrapperHooks,
+    missingDesiredHooks,
+    staleBlockingHooks
+  };
+}
+
 async function loadOrCreateHookState(repoContext) {
   const existing = await loadHookState(repoContext);
   if (existing) {
@@ -448,8 +531,37 @@ async function fileExists(filePath) {
   }
 }
 
+async function readFileIfExists(filePath) {
+  try {
+    return await fs.promises.readFile(filePath, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+async function readHookNames(hooksDir) {
+  try {
+    const entries = await fs.promises.readdir(hooksDir, { withFileTypes: true });
+    return entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+      .sort();
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return [];
+    }
+
+    throw error;
+  }
+}
+
 module.exports = {
   installHooks,
+  inspectHookStatus,
   uninstallHooks,
   normalizeBlockActions
 };
